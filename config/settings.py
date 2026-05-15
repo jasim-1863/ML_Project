@@ -9,6 +9,9 @@ USERS_COLLECTION  = "Users"
 DEMAND_COLLECTION = "DailyDemand"
 MODELS_DIR     = "models"
 
+# WhatsApp Service Configuration
+WHATSAPP_SERVICE_URL = os.getenv("WHATSAPP_SERVICE_URL", "http://localhost:3000")
+
 FEATURE_COLS = [
     "Day_of_Week", "Month", "Is_Weekend", "Avg_Temp_C",
     "Rainy_Day", "Public_Holiday", "Promotion_Flag",

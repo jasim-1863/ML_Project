@@ -5,18 +5,21 @@ A machine learning system that predicts daily batter demand for multiple batter 
 ## Prerequisites
 
 - Python 3.8+
+- Node.js v18 or higher (for WhatsApp integration)
 - MongoDB (running locally or remote)
 - Git
 
 ## Installation & Setup
 
 ### 1. Clone the Repository
+
 ```bash
 git clone https://github.com/YOUR_USERNAME/ML_Project.git
 cd ML_Project
 ```
 
 ### 2. Create Virtual Environment
+
 ```bash
 python -m venv venv
 ```
@@ -24,52 +27,81 @@ python -m venv venv
 ### 3. Activate Virtual Environment
 
 **Windows (PowerShell):**
+
 ```powershell
 .\venv\Scripts\Activate.ps1
 ```
 
 **Windows (Command Prompt):**
+
 ```cmd
 venv\Scripts\activate.bat
 ```
 
 **Mac/Linux:**
+
 ```bash
 source venv/bin/activate
 ```
 
 ### 4. Install Dependencies
+
 ```bash
 pip install -r requirements.txt
 ```
 
 If `requirements.txt` is missing, install manually:
+
 ```bash
-pip install pandas scikit-learn xgboost pymongo python-dotenv
+pip install pandas scikit-learn xgboost pymongo python-dotenv requests
+```
+
+### 4.5. Setup WhatsApp Service (Optional - only if using WhatsApp integration)
+
+```bash
+# Navigate to whatsapp-service directory
+cd whatsapp-service
+
+# Install Node.js dependencies
+npm install
+
+# Create .env file
+copy .env.example .env
+
+# Start the service (in a separate terminal)
+npm start
+
+# On first run, scan the QR code at http://localhost:3000/qr with WhatsApp
 ```
 
 ### 5. Configure MongoDB
 
 **Option A: Local MongoDB**
+
 ```bash
 # Make sure MongoDB is running
 mongod
 ```
 
 **Option B: MongoDB Atlas (Cloud)**
+
 1. Create account at [mongodb.com/cloud/atlas](https://www.mongodb.com/cloud/atlas)
 2. Create a cluster and get connection string
 
 ### 6. Setup Environment Variables
 
 Create `.env` file in project root:
+
 ```
 MONGO_URI=mongodb://localhost:27017
+WHATSAPP_SERVICE_URL=http://localhost:3000
 ```
 
 Or for MongoDB Atlas:
+
 ```
 MONGO_URI=mongodb+srv://username:password@cluster.mongodb.net/?retryWrites=true&w=majority
+WHATSAPP_SERVICE_URL=http://localhost:3000
 ```
 
 ---
@@ -101,7 +133,7 @@ All commands are now available through a unified CLI interface:
 # Register new user
 python main.py register
 
-# Get prediction for a user  
+# Get prediction for a user
 python main.py predict
 
 # Send prediction via WhatsApp (single)
@@ -131,6 +163,7 @@ python main.py debug
 ```
 
 **Or run scripts individually:**
+
 ```bash
 python scripts/register_user.py
 python scripts/inference.py
@@ -149,7 +182,7 @@ Quick overview:
 ```bash
 config/        - Settings & configuration
 database/      - MongoDB connection layer
-schemas/       - Data structure builders  
+schemas/       - Data structure builders
 services/      - Business logic layer
 ml/            - Machine learning pipeline
 data/          - Data utilities (logging, verification)
@@ -200,7 +233,7 @@ python main.py retrain
 
 ### 📱 WhatsApp Notifications
 
-Send demand predictions via WhatsApp to users:
+Send demand predictions via WhatsApp to users using whatsapp-web.js:
 
 ```bash
 # Single user prediction via WhatsApp
@@ -214,7 +247,16 @@ python main.py predict-batch
 python main.py scheduler --time 08:00
 ```
 
-**Setup:** See [WHATSAPP_SETUP.md](WHATSAPP_SETUP.md) for Twilio configuration
+**Architecture:** WhatsApp integration uses a separate Node.js service ([whatsapp-service](whatsapp-service/)) running whatsapp-web.js. The Python project communicates with it via HTTP API.
+
+**Setup:**
+
+1. Start WhatsApp service: `cd whatsapp-service && npm start`
+2. Scan QR code at http://localhost:3000/qr with your WhatsApp mobile app
+3. Service will authenticate and be ready for sending messages
+4. Python project automatically connects via HTTP (port 3000)
+
+See [whatsapp-service/README.md](whatsapp-service/README.md) for detailed service documentation.
 
 ---
 
@@ -222,7 +264,7 @@ python main.py scheduler --time 08:00
 
 ```
 ML_Project/
-├── .env                          # Environment variables (MONGO_URI)
+├── .env                          # Environment variables (MONGO_URI, WHATSAPP_SERVICE_URL)
 ├── .gitignore                    # Git ignore rules
 ├── README.md                     # This file
 ├── requirements.txt              # Python dependencies
@@ -240,7 +282,8 @@ ML_Project/
 │
 ├── services/                     # Business logic & queries
 │   ├── user_service.py          # User CRUD operations
-│   └── demand_service.py        # Demand CRUD operations
+│   ├── demand_service.py        # Demand CRUD operations
+│   └── whatsapp_client.py       # WhatsApp service client
 │
 ├── ml/                           # Machine learning pipeline
 │   ├── preprocess.py            # Feature engineering
@@ -260,6 +303,13 @@ ML_Project/
 ├── register_user.py              # Register new users (entry point)
 ├── retrain_and_predict.py        # Retrain models (entry point)
 │
+├── whatsapp-service/             # Node.js WhatsApp service
+│   ├── package.json             # Node.js dependencies
+│   ├── server.js                # Express API server for whatsapp-web.js
+│   ├── .env.example             # Environment template
+│   ├── .gitignore               # Node ignore rules
+│   └── README.md                # Service documentation
+│
 ├── venv/                         # Virtual environment (not in git)
 └── __pycache__/                  # Python cache (not in git)
 ```
@@ -268,34 +318,39 @@ ML_Project/
 
 ## Entry Points
 
-| Script | Purpose | When to Use |
-|--------|---------|-----------|
-| `inference.py` | Get demand prediction | Morning - anytime |
-| `register_user.py` | Register new batter shop | Once per shop |
-| `retrain_and_predict.py` | Retrain global model | After initial setup, nightly |
-| `data/upload.py` | Check MongoDB data | Verify data exists |
-| `data/log_daily.py` | Log daily sales data | End of each day |
-| `inference_whatsapp.py` | Send prediction via WhatsApp | Morning - send to single/all users |
-| `schedule_whatsapp_predictions.py` | Schedule automatic WhatsApp sends | Run once, sends daily at set time |
+| Script                             | Purpose                           | When to Use                        |
+| ---------------------------------- | --------------------------------- | ---------------------------------- |
+| `inference.py`                     | Get demand prediction             | Morning - anytime                  |
+| `register_user.py`                 | Register new batter shop          | Once per shop                      |
+| `retrain_and_predict.py`           | Retrain global model              | After initial setup, nightly       |
+| `data/upload.py`                   | Check MongoDB data                | Verify data exists                 |
+| `data/log_daily.py`                | Log daily sales data              | End of each day                    |
+| `inference_whatsapp.py`            | Send prediction via WhatsApp      | Morning - send to single/all users |
+| `schedule_whatsapp_predictions.py` | Schedule automatic WhatsApp sends | Run once, sends daily at set time  |
 
 ---
 
 ## Features Used (13 total)
 
 **Temporal:**
+
 - Day_of_Week, Month, Is_Weekend
 
 **Environmental:**
+
 - Avg_Temp_C, Rainy_Day, Public_Holiday
 
 **Business:**
+
 - Promotion_Flag, Prev_Day_Demand_kg
 
 **Lag & Rolling Statistics:**
+
 - Lag_1, Lag_2, Lag_3
 - Rolling_Mean_7, Rolling_Std_7
 
 **Target Variable:**
+
 - Total_Batter_Required_kg (restaurant + retail sales)
 
 ---
@@ -313,6 +368,7 @@ ML_Project/
 **Name:** BatterShopDB
 
 **Collections:**
+
 - **Users**: user_id, name, email, phone, age, location, shop_constants
 - **DailyDemand**: user_id, Date, features, sales data (1463+ records)
 
@@ -321,17 +377,20 @@ ML_Project/
 ## Troubleshooting
 
 **MongoDB connection error:**
+
 ```
 Ensure MongoDB is running. Start with: mongod
 ```
 
 **"Not enough data to train" error:**
+
 ```
-Need at least 5 preprocessed records. 
+Need at least 5 preprocessed records.
 Ensure historical data is uploaded to MongoDB.
 ```
 
 **Module import error:**
+
 ```
 Verify you're in the virtual environment:
 .\venv\Scripts\Activate.ps1  # Windows
@@ -339,9 +398,28 @@ source venv/bin/activate      # Mac/Linux
 ```
 
 **Models not found:**
+
 ```
 Train the model first:
 python retrain_and_predict.py
+```
+
+**WhatsApp service not responding:**
+
+```
+1. Ensure Node.js v18+ is installed: node -v
+2. Start the service: cd whatsapp-service && npm start
+3. Wait for "WhatsApp client is ready!" message
+4. Scan QR code at http://localhost:3000/qr if needed
+```
+
+**WhatsApp messages not sending:**
+
+```
+1. Check service health: curl http://localhost:3000/health
+2. Verify WhatsApp account is active (not logged in elsewhere)
+3. Check phone number format (should be 10 digits + country code)
+4. Check network connectivity and firewall rules
 ```
 
 ---
@@ -372,9 +450,24 @@ python retrain_and_predict.py  # Evening: retrain model
 
 ---
 
-## Support
+## 📱 WhatsApp Integration
+
+See [WHATSAPP_SETUP.md](WHATSAPP_SETUP.md) for detailed setup guide using whatsapp-web.js.
+
+Quick start:
+
+```bash
+# Terminal 1: Start WhatsApp service
+cd whatsapp-service && npm start
+
+# Terminal 2: Use WhatsApp in Python
+python main.py predict-whatsapp
+```
+
+---
 
 For issues or questions, check:
+
 1. MongoDB is running and `.env` is configured
 2. All Python dependencies installed: `pip list`
 3. Historical data exists: `python data/upload.py`

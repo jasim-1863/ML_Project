@@ -12,7 +12,7 @@ from .demand_service import (
     fetch_prev_day_demand,
     fetch_all_demand,
 )
-from .whatsapp_service import WhatsAppService
+from .whatsapp_client import get_whatsapp_client
 
 __all__ = [
     # User service
@@ -27,5 +27,5 @@ __all__ = [
     "fetch_prev_day_demand",
     "fetch_all_demand",
     # WhatsApp service
-    "WhatsAppService",
+    "get_whatsapp_client",
 ]

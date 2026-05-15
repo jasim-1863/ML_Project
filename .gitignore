@@ -25,30 +25,3 @@ share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
-
-# Environment variables
-.env
-.env.local
-
-# Models and outputs
-models/*.pkl
-models/
-output_files/
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Logs
-*.log
-
-# Data files (keep only code, not large datasets)
-*.csv
-downloaded_batter_shop_data.csv
